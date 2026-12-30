@@ -59,6 +59,44 @@
   .tax-note{color:#555;font-size:14px;margin-bottom:26px}
   .cart-buttons{display:flex;gap:14px;justify-content:flex-end;flex-wrap:wrap}
   footer{border-top:1px solid #eee;padding:24px;text-align:center;color:#888;font-size:14px}
+
+  /* Checkout window (opens inside this page, no redirect) */
+  .checkout-overlay{display:none;position:fixed;inset:0;background:rgba(20,20,30,.55);z-index:1000;overflow-y:auto;padding:28px 14px}
+  .checkout-overlay.open{display:block}
+  .checkout-window{max-width:920px;margin:0 auto;background:#fff;border-radius:16px;overflow:hidden;box-shadow:0 24px 70px rgba(0,0,0,.35)}
+  .checkout-top{display:flex;align-items:center;justify-content:space-between;padding:18px 26px;border-bottom:1px solid #eee;background:#fdf6e9}
+  .checkout-top .brand{font-size:22px;font-weight:800;color:#d93a2b}
+  .checkout-top .brand span{color:#1d6fb8}
+  .checkout-close{border:none;background:none;font-size:26px;cursor:pointer;color:#555;line-height:1}
+  .checkout-grid{display:grid;grid-template-columns:1.15fr .85fr}
+  .checkout-form{padding:28px 30px 34px}
+  .checkout-form h3{font-size:19px;margin:22px 0 12px}
+  .checkout-form h3:first-child{margin-top:0}
+  .guest-note{background:#eef6ff;border:1px solid #cfe4fb;border-radius:10px;padding:12px 14px;font-size:14px;line-height:1.55;color:#24507e;margin-bottom:6px}
+  .field label{display:block;font-size:14px;font-weight:600;margin-bottom:6px}
+  .field input{width:100%;padding:13px 14px;border:1px solid #ccc;border-radius:8px;font-size:16px}
+  .field input:focus{outline:2px solid #1d6fb8;border-color:#1d6fb8}
+  .card-slot{border:1.5px dashed #bbb;border-radius:10px;padding:20px 16px;text-align:center;color:#666;font-size:14px;line-height:1.6;background:#fafafa}
+  .card-slot strong{color:#333}
+  .pay-btn{width:100%;margin-top:22px;background:#d93a2b;color:#fff;border:none;cursor:pointer;font-size:17px;font-weight:700;padding:16px;border-radius:999px}
+  .pay-btn:hover{background:#b92e21}
+  .pay-btn:disabled{opacity:.55;cursor:wait}
+  .checkout-msg{display:none;margin-top:14px;border-radius:10px;padding:12px 14px;font-size:14px;line-height:1.55}
+  .checkout-msg.show{display:block}
+  .checkout-msg.info{background:#fff7e6;border:1px solid #f2d492;color:#6b5310}
+  .checkout-msg.error{background:#fdeceb;border:1px solid #f3b8b3;color:#7c1d15}
+  .secure-note{margin-top:14px;text-align:center;color:#888;font-size:13px;line-height:1.5}
+  .order-summary{background:#f7f7f7;padding:28px 26px 34px;border-left:1px solid #eee}
+  .order-summary h3{font-size:19px;margin-bottom:18px}
+  .os-item{display:flex;gap:14px;align-items:center;margin-bottom:20px}
+  .os-item img{width:74px;height:56px;object-fit:cover;border-radius:8px;border:1px solid #e2e2e2}
+  .os-item .name{font-size:15px;font-weight:600;line-height:1.4}
+  .os-item .sub{color:#777;font-size:13px;margin-top:3px}
+  .os-line{display:flex;justify-content:space-between;font-size:15px;padding:9px 0;border-top:1px solid #e7e7e7}
+  .os-line.total{font-size:18px;font-weight:800;border-top:2px solid #ddd}
+  .os-note{color:#777;font-size:13px;line-height:1.55;margin-top:14px}
+  .checkout-frame-wrap{display:none}
+  .checkout-frame-wrap iframe{width:100%;height:720px;border:0;display:block}
   @media(max-width:720px){
     .logo{font-size:24px}
     .cart-head{display:none}
@@ -67,6 +105,8 @@
     .row-total{text-align:left}
     .summary{text-align:left}
     .cart-buttons{justify-content:flex-start}
+    .checkout-grid{grid-template-columns:1fr}
+    .order-summary{border-left:none;border-top:1px solid #eee;order:-1}
   }
 </style>
 </head>
@@ -105,13 +145,71 @@
       <div class="tax-note">Taxes calculated at checkout</div>
       <div class="cart-buttons">
         <a class="btn btn-continue" href="#product">CONTINUE SHOPPING</a>
-        <a class="btn btn-checkout disabled" id="checkoutBtn" href="https://paydream.io/payment/artachievers-9dy1yw">CHECK OUT</a>
+        <button class="btn btn-checkout disabled" id="checkoutBtn" type="button">CHECK OUT</button>
       </div>
     </div>
   </section>
 </main>
 
 <footer>Art Achievers checkout demo - testing only, not the real store.</footer>
+
+<!-- Checkout window: opens inside this page. Card payment itself is
+     completed in PayDream's secure checkout (Stripe), loaded into
+     this same window once the server endpoint is connected. -->
+<div class="checkout-overlay" id="checkoutOverlay" role="dialog" aria-modal="true" aria-label="Checkout">
+  <div class="checkout-window">
+    <div class="checkout-top">
+      <div class="brand">ART <span>achievers</span> &middot; Checkout</div>
+      <button class="checkout-close" id="checkoutClose" aria-label="Close checkout">&times;</button>
+    </div>
+
+    <div class="checkout-grid" id="checkoutGrid">
+      <div class="checkout-form">
+        <h3>Contact</h3>
+        <div class="guest-note">You can check out as a <strong>guest</strong> - no account needed.
+          Create an account later and your download will be saved in it, so you can
+          get the file again any time after closing the website.</div>
+        <div class="field">
+          <label for="buyerEmail">Email address</label>
+          <input type="email" id="buyerEmail" placeholder="you@example.com" autocomplete="email">
+        </div>
+
+        <h3>Payment</h3>
+        <div class="card-slot" id="cardSlot">
+          <strong>Secure card payment</strong><br>
+          The card form opens here inside this window, on this page.
+          Card details are entered in PayDream's secure checkout (Stripe) -
+          they never touch this website.
+        </div>
+
+        <button class="pay-btn" id="payBtn" type="button">Pay <span id="payAmount">$6.00 USD</span></button>
+        <div class="checkout-msg" id="checkoutMsg"></div>
+        <p class="secure-note">&#128274; Secure checkout by PayDream &middot; Instant PDF download after payment</p>
+      </div>
+
+      <aside class="order-summary">
+        <h3>Order summary</h3>
+        <div class="os-item">
+          <img src="texas.jpg" alt="Texas Kids Pretend Play Driver Licence Template">
+          <div>
+            <div class="name">Texas Kids Pretend Play Driver Licence Template</div>
+            <div class="sub">Printable PDF Download &middot; Qty <span id="osQty">1</span></div>
+          </div>
+        </div>
+        <div class="os-line"><span>Subtotal</span><span id="osSubtotal">$6.00 USD</span></div>
+        <div class="os-line"><span>Taxes</span><span>Calculated at payment</span></div>
+        <div class="os-line total"><span>Total</span><span id="osTotal">$6.00 USD</span></div>
+        <p class="os-note">Kids pretend play toy card template. Not a real licence,
+          not an official document. The PDF download is delivered right after payment
+          and also sent to your email.</p>
+      </aside>
+    </div>
+
+    <div class="checkout-frame-wrap" id="checkoutFrameWrap">
+      <iframe id="checkoutFrame" title="Secure checkout" allow="payment"></iframe>
+    </div>
+  </div>
+</div>
 
 <script>
   var PRICE = 6.00;
@@ -120,6 +218,15 @@
   var badge = document.getElementById('cartBadge');
   var subtotalEl = document.getElementById('subtotal');
   var checkoutBtn = document.getElementById('checkoutBtn');
+
+  /* Server endpoint that creates the PayDream checkout session.
+     Set this to the Cloudflare Worker URL once it is deployed,
+     e.g. "https://artachievers-checkout.<account>.workers.dev/api/checkout".
+     The API key lives only on that server - never in this page. */
+  var CHECKOUT_API_URL = "";
+  var PRODUCT_SLUG = "artachievers-9dy1yw";
+  /* Existing PayDream checkout link, only as a temporary test fallback. */
+  var FALLBACK_CHECKOUT_URL = "https://paydream.io/payment/artachievers-9dy1yw";
 
   function money(n){ return '$' + n.toFixed(2) + ' USD'; }
 
@@ -163,6 +270,84 @@
     e.preventDefault();
     alert('Log in is coming soon in this demo. You can check out as a guest.');
   };
+
+  /* ---- Checkout window ---- */
+  var overlay = document.getElementById('checkoutOverlay');
+  var checkoutGrid = document.getElementById('checkoutGrid');
+  var frameWrap = document.getElementById('checkoutFrameWrap');
+  var frame = document.getElementById('checkoutFrame');
+  var payBtn = document.getElementById('payBtn');
+  var msg = document.getElementById('checkoutMsg');
+
+  function showMsg(text, kind){
+    msg.textContent = text;
+    msg.className = 'checkout-msg show ' + kind;
+  }
+  function hideMsg(){ msg.className = 'checkout-msg'; }
+
+  function openCheckout(){
+    if(qty === 0) return;
+    document.getElementById('osQty').textContent = qty;
+    document.getElementById('osSubtotal').textContent = money(qty * PRICE);
+    document.getElementById('osTotal').textContent = money(qty * PRICE);
+    document.getElementById('payAmount').textContent = money(qty * PRICE);
+    checkoutGrid.style.display = '';
+    frameWrap.style.display = 'none';
+    frame.src = 'about:blank';
+    hideMsg();
+    overlay.classList.add('open');
+    document.body.style.overflow = 'hidden';
+  }
+  function closeCheckout(){
+    overlay.classList.remove('open');
+    document.body.style.overflow = '';
+    frame.src = 'about:blank';
+  }
+  checkoutBtn.onclick = openCheckout;
+  document.getElementById('checkoutClose').onclick = closeCheckout;
+  overlay.addEventListener('click', function(e){ if(e.target === overlay) closeCheckout(); });
+  document.addEventListener('keydown', function(e){ if(e.key === 'Escape') closeCheckout(); });
+
+  payBtn.onclick = function(){
+    var email = document.getElementById('buyerEmail').value.trim();
+    if(!email || email.indexOf('@') < 1){
+      showMsg('Please enter your email address first. Your download link will be sent there.', 'error');
+      return;
+    }
+    if(!CHECKOUT_API_URL){
+      showMsg('Demo: the checkout window, email and order summary are ready. ' +
+        'The secure card form will open here once the server (Cloudflare Worker) ' +
+        'is connected with the PayDream API key. Nothing has been charged.', 'info');
+      return;
+    }
+    payBtn.disabled = true;
+    payBtn.textContent = 'Opening secure payment...';
+    hideMsg();
+    fetch(CHECKOUT_API_URL, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({
+        product: PRODUCT_SLUG,
+        email: email,
+        quantity: qty,
+        return_url: window.location.href.split('#')[0]
+      })
+    }).then(function(r){ return r.json(); }).then(function(data){
+      var url = data && (data.checkout_url || data.url);
+      if(!url) throw new Error('No checkout URL returned');
+      /* Load PayDream's secure checkout inside this same window -
+         the buyer never leaves the page. */
+      checkoutGrid.style.display = 'none';
+      frameWrap.style.display = 'block';
+      frame.src = url;
+    }).catch(function(){
+      showMsg('Secure payment could not be opened just now. Please try again in a moment.', 'error');
+    }).finally(function(){
+      payBtn.disabled = false;
+      payBtn.innerHTML = 'Pay <span id="payAmount">' + money(qty * PRICE) + '</span>';
+    });
+  };
+
   render();
 </script>
 </body>
